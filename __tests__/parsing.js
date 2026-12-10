@@ -154,6 +154,17 @@ describe("isValidTLE", () => {
 		expect(result).toEqual(expectedResult);
 	});
 
+	test("false when a numeric field has a stray letter", () => {
+		// The letter O sits in the epoch field (column 26) where a 0 belongs.  The checksum still
+		// holds, so the line number and checksum checks alone cannot catch it.
+		const input = [
+			"1 69999U 58002D   26189.7O990935 -.00000023  00000+0 -70517-5 0  9996",
+			"2 69999  34.2417 341.8745 1487004  19.9191 345.3718 11.62373363189308",
+		];
+
+		expect(isValidTLE(input)).toBe(false);
+	});
+
 	test("true on alt TLE format", () => {
 		const str = `0 SKYSAT C12
 1 43797U 18099AR  20029.52879878 +.00000391 +00000-0 +19261-4 0  9990

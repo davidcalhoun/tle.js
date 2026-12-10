@@ -1,5 +1,7 @@
-import { _DATA_TYPES } from './constants.js';
-import { getType } from './utils.js';
+import { _DATA_TYPES, _TLE_DATA_TYPES } from './constants.js';
+import { getType, getFromTLE } from './utils.js';
+import * as line1Definitions from './line-1-definitions.js';
+import * as line2Definitions from './line-2-definitions.js';
 
 const _ERRORS = {
     _TYPE: (context = '', expected = [], got = '') =>
@@ -160,6 +162,43 @@ export function checksumIsValid(tleObj, lineNumber) {
     return computedChecksum === checksumInTLE;
 }
 
+const _NUMERIC_TLE_DATA_TYPES = [
+    _TLE_DATA_TYPES._INT,
+    _TLE_DATA_TYPES._FLOAT,
+    _TLE_DATA_TYPES._DECIMAL_ASSUMED,
+    _TLE_DATA_TYPES._DECIMAL_ASSUMED_E,
+    _TLE_DATA_TYPES._CATALOG_NUMBER,
+];
+
+/**
+ * Checks the numeric fields of both lines.  The checksum counts a letter as 0, so a letter that
+ * replaces a 0 ("26189.7O990935") leaves the checksum intact and only a look inside the field
+ * catches it.  A blank field is allowed, since some fields (the international designator) are
+ * optional; a field with content must read as a number.
+ */
+const numericFieldsAreValid = (tleObj) => {
+    const lines = [
+        [1, Object.values(line1Definitions)],
+        [2, Object.values(line2Definitions)],
+    ];
+
+    return lines.every(([lineNumber, definitions]) => {
+        const line = tleObj.tle[lineNumber - 1];
+
+        return definitions
+            .filter((definition) => _NUMERIC_TLE_DATA_TYPES.includes(definition.type))
+            .every((definition) => {
+                const raw = line.substr(definition.start, definition.length).trim();
+                if (raw === '') {
+                    return true;
+                }
+
+                const value = getFromTLE(tleObj, lineNumber, definition);
+                return typeof value === 'number' && !Number.isNaN(value);
+            });
+    });
+};
+
 /**
  * Determines if a TLE is structurally valid.
  */
@@ -183,6 +222,10 @@ export function isValidTLE(rawTLE) {
     const line1ChecksumIsValid = checksumIsValid(tleObj, 1);
     const line2ChecksumIsValid = checksumIsValid(tleObj, 2);
     if (!line1ChecksumIsValid || !line2ChecksumIsValid) {
+        return false;
+    }
+
+    if (!numericFieldsAreValid(tleObj)) {
         return false;
     }
 

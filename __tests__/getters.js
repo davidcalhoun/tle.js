@@ -304,5 +304,18 @@ describe("getters", () => {
 				expect(getCatalogNumber(issDebris2)).toEqual(44304);
 			});
 		});
+
+		describe('issue 63: a letter in a numeric field', () => {
+			// The letter O sits in the epoch field (column 26) where a 0 belongs.  The line's
+			// checksum still holds, because the TLE checksum counts a letter as 0.
+			const tleWithLetterInEpoch = [
+				"1 69999U 58002D   26189.7O990935 -.00000023  00000+0 -70517-5 0  9996",
+				"2 69999  34.2417 341.8745 1487004  19.9191 345.3718 11.62373363189308",
+			];
+
+			test("getEpochDay rejects a field it cannot read in full", () => {
+				expect(getEpochDay(tleWithLetterInEpoch)).toBeNaN();
+			});
+		});
 	});
 });
