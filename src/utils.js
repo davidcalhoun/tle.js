@@ -65,9 +65,16 @@ export const _toLeadingDecimal = (num) => {
  * -> 0.000012345
  */
 export const _decimalAssumedEToFloat = (str) => {
-    const numWithAssumedLeadingDecimal = str.substr(0, str.length - 2);
+    const field = str.trim();
+
+    // A field is only valid when the whole of it is a mantissa and an exponent.
+    if (!_DECIMAL_ASSUMED_E_FIELD.test(field)) {
+        return NaN;
+    }
+
+    const numWithAssumedLeadingDecimal = field.substr(0, field.length - 2);
     const num = _toLeadingDecimal(numWithAssumedLeadingDecimal);
-    const leadingDecimalPoints = parseInt(str.substr(str.length - 2, 2), 10);
+    const leadingDecimalPoints = parseInt(field.substr(field.length - 2, 2), 10);
     const float = num * Math.pow(10, leadingDecimalPoints);
     return parseFloat(float.toPrecision(5));
 };
@@ -164,6 +171,33 @@ export function _getFullYear(twoDigitYear) {
 }
 
 /**
+ * `parseInt()` and `parseFloat()` read the longest prefix that looks like a number and quietly
+ * ignore whatever follows, so a field with a stray letter ("189.7O990935") is read as the shorter
+ * number it starts with, and nothing reports a problem.  A TLE field is only valid when the whole
+ * of it is a number, so each numeric field is checked against its format and refused (NaN) when it
+ * does not read in full.
+ */
+const _INT_FIELD = /^[+-]?\d+$/;
+const _FLOAT_FIELD = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const _DECIMAL_ASSUMED_FIELD = /^\d+$/;
+const _DECIMAL_ASSUMED_E_FIELD = /^[+\- ]?\d{5}[+\-]\d$/;
+
+const _toInt = (val) => {
+    const field = val.trim();
+    return _INT_FIELD.test(field) ? parseInt(field, 10) : NaN;
+};
+
+const _toFloat = (val) => {
+    const field = val.trim();
+    return _FLOAT_FIELD.test(field) ? parseFloat(field) : NaN;
+};
+
+const _toDecimalAssumed = (val) => {
+    const field = val.trim();
+    return _DECIMAL_ASSUMED_FIELD.test(field) ? parseFloat(`0.${field}`) : NaN;
+};
+
+/**
  * Gets a piece of data directly from a TLE line string, and attempts to parse it based on
  * data format.
  *
@@ -182,15 +216,15 @@ export function getFromTLE(parsedTLE, lineNumber, definition) {
     let output;
     switch (type) {
         case _TLE_DATA_TYPES._INT:
-            output = parseInt(val, 10);
+            output = _toInt(val);
             break;
 
         case _TLE_DATA_TYPES._FLOAT:
-            output = parseFloat(val);
+            output = _toFloat(val);
             break;
 
         case _TLE_DATA_TYPES._DECIMAL_ASSUMED:
-            output = parseFloat(`0.${val}`);
+            output = _toDecimalAssumed(val);
             break;
 
         case _TLE_DATA_TYPES._DECIMAL_ASSUMED_E:
